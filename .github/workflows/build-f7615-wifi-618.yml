@@ -72,7 +72,7 @@ jobs:
           s = s.replace("# CONFIG_PCI is not set", "CONFIG_PCI=y")
           if "CONFIG_PCI_MSI_IRQ_DOMAIN" not in s:
               s += "\nCONFIG_PCI_MSI_IRQ_DOMAIN=y\nCONFIG_PCIE_ZX279133_HOST=y\n"
-          s += "\nCONFIG_CFG80211=y\nCONFIG_MAC80211=y\nCONFIG_MT7915E=y\n"
+          s += "\nCONFIG_CFG80211=m\nCONFIG_MAC80211=m\nCONFIG_MT7915E=y\n"
           import re
           s = re.sub(r'^CONFIG_(NF_FLOW_TABLE|NF_FLOW_TABLE_INET|NFT_FLOW_OFFLOAD)=.*$', r'# CONFIG_\1 is not set', s, flags=re.M)
           open(p, "w").write(s)
@@ -102,7 +102,7 @@ jobs:
           echo '# CONFIG_PACKAGE_kmod-nft-offload is not set' >> openwrt/.config
           echo '# CONFIG_PACKAGE_kmod-nft-flow is not set' >> openwrt/.config
           cd openwrt && make defconfig
-          for p in kmod-nf-flow kmod-nf-flow-any kmod-nft-offload kmod-nft-flow mac80211 kmod-mac80211 kmod-cfg80211 kmod-mt7915e kmod-mt7915u kmod-mt76-core kmod-mt76-pcie kmod-mt76-usb; do sed -i "s/^CONFIG_PACKAGE_$p=y/# CONFIG_PACKAGE_$p is not set/" .config; done
+          for p in kmod-nf-flow kmod-nf-flow-any kmod-nft-offload kmod-nft-flow; do sed -i "s/^CONFIG_PACKAGE_$p=y/# CONFIG_PACKAGE_$p is not set/" .config; done
 
       - name: Download packages
         working-directory: openwrt
