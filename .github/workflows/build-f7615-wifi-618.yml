@@ -79,7 +79,14 @@ jobs:
         run: |
           mkdir -p "$KERNEL_TREE/firmware/zte/zx279133"
           cp overlays/target/linux/zte/zx279133/firmware/zte/zx279133/mcode_intel.bin "$KERNEL_TREE/firmware/zte/zx279133/mcode_intel.bin"
-          sed -i "s|^CONFIG_EXTRA_FIRMWARE_DIR=.*|CONFIG_EXTRA_FIRMWARE_DIR="$GITHUB_WORKSPACE/openwrt/target/linux/zte/zx279133/firmware"|" openwrt/target/linux/zte/zx279133/config-6.18
+          python3 - <<'PYFW'
+          import os, re
+          p = "openwrt/target/linux/zte/zx279133/config-6.18"
+          s = open(p).read()
+          fw = os.environ["GITHUB_WORKSPACE"] + "/openwrt/target/linux/zte/zx279133/firmware"
+          s = re.sub(r'^CONFIG_EXTRA_FIRMWARE_DIR=.*$', 'CONFIG_EXTRA_FIRMWARE_DIR=\"%s\"' % fw, s, flags=re.M)
+          open(p, "w").write(s)
+          PYFW
           mkdir -p openwrt/target/linux/zte/zx279133/firmware/zte/zx279133
           cp overlays/target/linux/zte/zx279133/firmware/zte/zx279133/mcode_intel.bin openwrt/target/linux/zte/zx279133/firmware/zte/zx279133/mcode_intel.bin
       - name: Configure
