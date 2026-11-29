@@ -1,0 +1,72 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ZWRT F7615MV30 bring-up <dev@local>
+Subject: [PATCH] net: mdio: zx279133: pulse DT-declared PHY resets before the ID scan
+
+F7615MV30 evidence: the 2.5G LAN1 PHY (C45, MDIO address 1, reset on
+GPIO bank 0 line 8) never answers the bus scan and the OF core logs
+"MDIO device at address 1 is missing" (serial capture 2026-11-29).
+The OF mdio core reads the PHY's ID before it ever touches the reset
+line the PHY node declares, so a PHY sitting in reset at bus
+registration time is invisible, and the deassert that would have
+brought it up never happens because no mdio device was created.
+
+Pulse every child's reset-gpios before of_mdiobus_register, the way
+the vendor bring-up does.  Timing comes from the node's
+reset-assert-us / reset-deassert-us, defaulting to 500us/10ms.
+Boards whose PHY nodes declare no reset-gpios (SR1010's RTL8226B)
+take the -ENOENT continue and behave exactly as before.
+
+--- a/drivers/net/mdio/mdio-zx279133.c
++++ b/drivers/net/mdio/mdio-zx279133.c
+@@ -3,5 +3,8 @@
+ #include <linux/bitfield.h>
+ #include <linux/clk.h>
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
+ #include <linux/iopoll.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/of_mdio.h>
+@@ -226,5 +229,42 @@
+ 	bus->phy_mask = GENMASK(31, 0);
+ 	snprintf(bus->id, MII_BUS_ID_SIZE, "%s", dev_name(dev));
+
++	/*
++	 * The OF mdio core reads a PHY's ID before the reset line the
++	 * PHY node declares is ever touched, so a PHY sitting in reset
++	 * is invisible and the scan logs "MDIO device at address N is
++	 * missing".  Pulse every child's reset-gpios here, the way the
++	 * vendor bring-up does, before the first ID read.  Nodes that
++	 * declare no reset-gpios (SR1010's RTL8226B) take the -ENOENT
++	 * continue and nothing changes for them.
++	 */
++	{
++		struct device_node *child;
++
++		for_each_available_child_of_node(dev->of_node, child) {
++			struct gpio_desc *rst;
++			u32 assert_us = 500;
++			u32 deassert_us = 10000;
++
++			rst = devm_fwnode_gpiod_get(dev, of_fwnode_handle(child),
++						    "reset", GPIOD_OUT_LOW, NULL);
++			if (IS_ERR(rst)) {
++				if (PTR_ERR(rst) != -ENOENT)
++					dev_warn(dev, "%pOF: reset-gpios error %pe\n",
++						 child, ERR_PTR(PTR_ERR(rst)));
++				continue;
++			}
++
++			of_property_read_u32(child, "reset-assert-us", &assert_us);
++			of_property_read_u32(child, "reset-deassert-us", &deassert_us);
++			gpiod_set_value_cansleep(rst, 1);
++			fsleep(assert_us);
++			gpiod_set_value_cansleep(rst, 0);
++			fsleep(deassert_us);
++			dev_info(dev, "%pOF: PHY reset pulsed %u/%u us\n",
++				 child, assert_us, deassert_us);
++		}
++	}
++
+ 	return devm_of_mdiobus_register(dev, bus, dev->of_node);
+ }

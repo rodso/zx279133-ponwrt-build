@@ -7,12 +7,25 @@ sysupgrade tar) plus the WiFi/USB/LuCI package set. The kernel
 board DTS comes from patch 490; the WiFi stack rides on the
 in-tree mt7915e driver for the MT7916AN on PCIe port 0.
 
+Package notes against this ImmortalWrt baseline (cnjn @31e2ac4):
+
+  * WiFi firmware is kmod-mt7916-firmware: in this tree the mt76
+    firmware packages are named kmod-mt79xx-firmware, and the plain
+    "mt7915-firmware" symbol does not exist (defconfig would silently
+    drop it and the chip would boot with no firmware at all).
+    kmod-mt7916-firmware also pulls kmod-mt7915e through its own
+    DEPENDS, so the driver package below is belt and braces.
+  * ip-tiny instead of ip-full: ip-full DEPENDS on libbpf, and libbpf
+    cannot build against the 7.3.4 UAPI (asm/ptrace.h uses __u128,
+    which the UAPI does not export). Same reason linux-atm and the
+    tc-bpf/tc-full variants stay out; the workflow gates these.
+
 --- a/target/linux/zte/image/Makefile
 +++ b/target/linux/zte/image/Makefile
 @@ -53,4 +53,29 @@
  endef
  TARGET_DEVICES += zte_zxslc-sr1010
- 
+
 +define Device/zte_zxhn-f7615mv30
 +  DEVICE_VENDOR := ZTE
 +  DEVICE_MODEL := ZXHN F7615MV30
@@ -20,13 +33,13 @@ in-tree mt7915e driver for the MT7916AN on PCIe port 0.
 +  DEVICE_DTS_DIR := $(TOPDIR)/target/linux/zte/dts
 +  SUPPORTED_DEVICES := zte,f7615mv30
 +  DEVICE_PACKAGES := \
-+		kmod-mt7915e mt7915-firmware \
++		kmod-mt7915e kmod-mt7916-firmware \
 +		kmod-usb3 kmod-gpio-button-hotplug \
 +		luci-base luci-mod-admin-full luci-theme-bootstrap \
 +		luci-proto-ipv6 luci-proto-ppp ppp ppp-mod-pppoe \
 +		odhcp6c odhcpd-ipv6only \
 +		uhttpd uhttpd-mod-ubus openssh-sftp-server \
-+		dnsmasq ethtool ip-full firewall4 nftables-json kmod-nft-offload
++		dnsmasq ethtool ip-tiny firewall4 nftables-json kmod-nft-offload
 +  # Boot path TODO: F7615MV30's ZTE U-Boot and the boot-slot mechanism
 +  # are not wired up yet (see the adaptation README). The recipe emits a
 +  # standard sysupgrade tar with the FIT kernel and the squashfs-ubi
