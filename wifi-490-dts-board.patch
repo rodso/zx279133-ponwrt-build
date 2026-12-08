@@ -10,7 +10,7 @@ Subject: [PATCH 490/490] arm64: dts: zx279133: add ZTE ZXHN F7615MV30 board
 +dtb-y += zx279133-f7615mv30.dtb
 --- a/arch/arm64/boot/dts/zte/zx279133-f7615mv30.dts
 +++ b/arch/arm64/boot/dts/zte/zx279133-f7615mv30.dts
-@@ -0,0 +1,312 @@
+@@ -0,0 +1,334 @@
 +// SPDX-License-Identifier: GPL-2.0-only OR BSD-2-Clause
 +/dts-v1/;
 +
@@ -299,15 +299,6 @@ Subject: [PATCH 490/490] arm64: dts: zx279133: add ZTE ZXHN F7615MV30 board
 +&mdio0 {
 +	status = "okay";
 +
-+	/* 2.5G LAN1, C45 PHY on address 1, reset on GPIO bank 0 line 8. */
-+	phy_25g: ethernet-phy@1 {
-+		compatible = "ethernet-phy-ieee802.3-c45";
-+		reg = <1>;
-+		reset-gpios = <&gpio0 8 GPIO_ACTIVE_LOW>;
-+		reset-assert-us = <50000>;
-+		reset-deassert-us = <300000>;
-+	};
-+
 +	phy_ge1: ethernet-phy@b {
 +		compatible = "ethernet-phy-ieee802.3-c22";
 +		reg = <0xb>;
@@ -321,6 +312,37 @@ Subject: [PATCH 490/490] arm64: dts: zx279133: add ZTE ZXHN F7615MV30 board
 +	phy_ge3: ethernet-phy@d {
 +		compatible = "ethernet-phy-ieee802.3-c22";
 +		reg = <0xd>;
++	};
++};
++
++/*
++ * The 2.5G LAN1 PHY is not on MDIO0.  Measured on F7615MV30: C22 reads of
++ * address 1 on MDIO0 (14f01000, the bus that carries the three 1G switch
++ * PHYs at 0x0b..0x0d) return 0xffff, and the vendor U-Boot exposes two
++ * separate controllers - "zx_mdio" (the internal 0x0a..0x0d bus) and
++ * "zx_mdio_extern" (the outer 2.5G PHY).  Linux MDIO1 @14f02000 is that
++ * external controller, so the RTL8221B has to be declared there.
++ */
++&mdio1 {
++	status = "okay";
++
++	/* 2.5G LAN1, C45 PHY on address 1, reset on GPIO bank 0 line 8. */
++	phy_25g: ethernet-phy@1 {
++		compatible = "ethernet-phy-ieee802.3-c45";
++		reg = <1>;
++		reset-gpios = <&gpio0 8 GPIO_ACTIVE_LOW>;
++		reset-assert-us = <50000>;
++		reset-deassert-us = <300000>;
++	};
++
++	/*
++	 * Probe-only node.  The MDIO driver logs every address that answers,
++	 * so one boot tells us whether the PHY really sits at 1 or at 5 on
++	 * this bus (the vendor's other ONU boards use 5).
++	 */
++	ethernet-phy@5 {
++		compatible = "ethernet-phy-ieee802.3-c45";
++		reg = <0x5>;
 +	};
 +};
 -- 
